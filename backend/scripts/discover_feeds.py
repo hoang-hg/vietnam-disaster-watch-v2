@@ -75,10 +75,10 @@ async def test_rss_url(url: str, timeout: int = 5) -> dict:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
             resp = await client.get(url)
             resp.raise_for_status()
-            
+
             feed = feedparser.parse(resp.text)
             entries = len(feed.entries)
-            
+
             return {
                 "url": url,
                 "status": 200,
@@ -107,20 +107,20 @@ async def test_rss_url(url: str, timeout: int = 5) -> dict:
 async def search_rss_endpoints():
     """Test all RSS patterns for all sources."""
     print("\nSearching RSS endpoints...\n")
-    
+
     results = {}
-    
+
     for domain, patterns in RSS_PATTERNS.items():
         print(f"Testing {domain}")
         results[domain] = []
-        
+
         # Test all patterns concurrently
         tasks = [test_rss_url(url) for url in patterns]
         test_results = await asyncio.gather(*tasks)
-        
+
         for result in test_results:
             results[domain].append(result)
-            
+
             if result["valid"]:
                 print(f"  OK {result['url']}")
                 print(f"     -> {result['entries']} entries")
@@ -129,14 +129,14 @@ async def search_rss_endpoints():
                 error = result.get("error", "unknown")
                 print(f"  FAIL {result['url']}")
                 print(f"     -> {status}: {error}")
-        
+
         print()
-    
+
     # Generate summary
     print("\n" + "=" * 80)
     print("SUMMARY - Best RSS URLs Found")
     print("=" * 80 + "\n")
-    
+
     best_urls = {}
     for domain, tests in results.items():
         valid = [t for t in tests if t["valid"]]
@@ -148,17 +148,17 @@ async def search_rss_endpoints():
             print(f"   {best['entries']} entries")
         else:
             print(f"FAIL {domain:<30} -> NO WORKING RSS FOUND")
-    
+
     print("\n" + "=" * 80)
     print(f"Found {len(best_urls)}/{len(RSS_PATTERNS)} working RSS sources")
     print("=" * 80 + "\n")
-    
+
     return best_urls
 
 
 if __name__ == "__main__":
     best = asyncio.run(search_rss_endpoints())
-    
+
     # Print as JSON for sources.json update
     print("\n[RESULTS]\n")
     for domain, url in sorted(best.items()):

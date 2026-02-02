@@ -16,9 +16,9 @@ engine = create_engine(db_url)
 inspector = inspect(engine)
 
 print("--- Articles Columns ---")
-columns = [c['name'] for c in inspector.get_columns('articles')]
+columns = [c["name"] for c in inspector.get_columns("articles")]
 print(sorted(columns))
 
 print("\n--- Events Columns ---")
-columns_events = [c['name'] for c in inspector.get_columns('events')]
+columns_events = [c["name"] for c in inspector.get_columns("events")]
 print(sorted(columns_events))

@@ -6,6 +6,7 @@ Run from repository root with:
   python .\scripts\inspect_event.py --event 1
 
 """
+
 import argparse
 import sys
 from pathlib import Path
@@ -46,17 +47,24 @@ if __name__ == "__main__":
         print(f"sources_count: {ev.sources_count}")
 
         print("\n=== Articles ===")
-        arts = session.query(Article).filter(Article.event_id == ev.id).order_by(Article.published_at.desc()).all()
+        arts = (
+            session.query(Article)
+            .filter(Article.event_id == ev.id)
+            .order_by(Article.published_at.desc())
+            .all()
+        )
         if not arts:
             print("(no articles for this event)")
         for a in arts:
-            print('\n---')
+            print("\n---")
             print(f"article id: {a.id}")
             print(f"source: {a.source} | domain: {a.domain}")
             print(f"published_at: {a.published_at}")
             print(f"title: {a.title}")
             print(f"stored summary: {a.summary!r}")
-            print(f"stored extracted - deaths:{a.deaths} missing:{a.missing} injured:{a.injured} damage:{a.damage_billion_vnd} agency:{a.agency}")
+            print(
+                f"stored extracted - deaths:{a.deaths} missing:{a.missing} injured:{a.injured} damage:{a.damage_billion_vnd} agency:{a.agency}"
+            )
 
             txt = "".join([s for s in [a.title or "", "\n", a.summary or ""]])
             print("\n-> Running nlp.extract_impacts on combined title+summary:\n")

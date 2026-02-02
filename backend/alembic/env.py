@@ -1,32 +1,43 @@
+"""Alembic environment configuration for async migrations."""
+
+import asyncio
 import sys
 from pathlib import Path
-# Add both current parent and project root to path
+
+# Add project root to path
 root = Path(__file__).resolve().parent.parent
-sys.path.append(str(root))
-sys.path.append(str(root.parent))
+sys.path.insert(0, str(root))
 
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
-
 from alembic import context
+from sqlalchemy import pool
+from sqlalchemy.ext.asyncio import AsyncEngine
 
-# Import settings and models with fallback for different structures
-try:
-    from app.settings import settings
-    from app.database import Base
-    from app.models import Article, Event
-except ImportError:
-    from backend.app.settings import settings
-    from backend.app.database import Base
-    from backend.app.models import Article, Event
+# Import settings and models from new structure
+from app.core.config import settings
+from app.core.database import engine as async_engine
+from app.models import Base
+
+# Import all models to ensure they're registered with Base.metadata
+from app.models import (  # noqa: F401
+    AiFeedback,
+    Article,
+    Blacklist,
+    CrawlerStatus,
+    CrowdsourcedReport,
+    Event,
+    EventFollow,
+    Notification,
+    RescueHotline,
+    User,
+)
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 
-# Overwrite sqlalchemy.url with the one from settings
+# Overwrite sqlalchemy.url with the one from settings (for offline mode)
 config.set_main_option("sqlalchemy.url", settings.app_db_url)
 
 # Interpret the config file for Python logging.
@@ -36,11 +47,6 @@ if config.config_file_name is not None:
 
 # add your model's MetaData object here
 target_metadata = Base.metadata
-
-# other values from the config, defined by the needs of env.py,
-# can be acquired:
-# my_important_option = config.get_main_option("my_important_option")
-# ... etc.
 
 
 def run_migrations_offline() -> None:
@@ -67,33 +73,31 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
-def run_migrations_online() -> None:
-    """Run migrations in 'online' mode.
+def do_run_migrations(connection):
+    """Run migrations with the given connection."""
+    context.configure(connection=connection, target_metadata=target_metadata)
 
-    In this scenario we need to create an Engine
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+async def run_migrations_online() -> None:
+    """Run migrations in 'online' mode using async engine.
+
+    In this scenario we need to create an AsyncEngine
     and associate a connection with the context.
 
     """
-    # Use settings URL for online migration too
-    configuration = config.get_section(config.config_ini_section, {})
-    configuration["sqlalchemy.url"] = settings.app_db_url
-    
-    connectable = engine_from_config(
-        configuration,
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
+    # Use the async engine from app.core.database
+    connectable = async_engine
 
-    with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata
-        )
+    async with connectable.connect() as connection:
+        await connection.run_sync(do_run_migrations)
 
-        with context.begin_transaction():
-            context.run_migrations()
+    await connectable.dispose()
 
 
 if context.is_offline_mode():
     run_migrations_offline()
 else:
-    run_migrations_online()
+    asyncio.run(run_migrations_online())

@@ -76,28 +76,36 @@ PROVINCE_COORDINATES = {
     "Nam Trung Bộ": [12.5, 109.0],
     "Đồng bằng sông Cửu Long": [10.0, 105.5],
     "Biển Đông": [15.0, 114.0],
-    "Vịnh Bắc Bộ": [19.5, 107.5]
+    "Vịnh Bắc Bộ": [19.5, 107.5],
 }
 
+
 def normalize_name(name):
-    if not name: return ""
+    if not name:
+        return ""
     name = name.replace("Tình ", "Tỉnh ")
     name = re.sub(r"^(Tỉnh|Thành phố)\s+", "", name, flags=re.IGNORECASE)
-    if name.lower().startswith("hồ chí minh"): return "TP. Hồ Chí Minh"
-    if name.lower().startswith("hà nội"): return "TP. Hà Nội"
-    if name.lower().startswith("đà nẵng"): return "TP. Đà Nẵng"
-    if name.lower().startswith("cần thơ"): return "TP. Cần Thơ"
-    if name.lower().startswith("hải phòng"): return "TP. Hải Phòng"
+    if name.lower().startswith("hồ chí minh"):
+        return "TP. Hồ Chí Minh"
+    if name.lower().startswith("hà nội"):
+        return "TP. Hà Nội"
+    if name.lower().startswith("đà nẵng"):
+        return "TP. Đà Nẵng"
+    if name.lower().startswith("cần thơ"):
+        return "TP. Cần Thơ"
+    if name.lower().startswith("hải phòng"):
+        return "TP. Hải Phòng"
     return name
 
+
 def run_fix():
-    conn = sqlite3.connect('backend/data/app.db')
+    conn = sqlite3.connect("backend/data/app.db")
     cur = conn.cursor()
-    
+
     cur.execute("SELECT id, province FROM events WHERE lat IS NULL OR lon IS NULL")
     rows = cur.fetchall()
     print(f"Found {len(rows)} events to fix.")
-    
+
     updated = 0
     for eid, province in rows:
         norm = normalize_name(province)
@@ -107,14 +115,17 @@ def run_fix():
                 if norm and (norm in k or k in norm):
                     coords = v
                     break
-        
+
         if coords:
-            cur.execute("UPDATE events SET lat = ?, lon = ? WHERE id = ?", (coords[0], coords[1], eid))
+            cur.execute(
+                "UPDATE events SET lat = ?, lon = ? WHERE id = ?", (coords[0], coords[1], eid)
+            )
             updated += 1
-            
+
     conn.commit()
     print(f"Successfully updated {updated} events.")
     conn.close()
+
 
 if __name__ == "__main__":
     run_fix()

@@ -8,6 +8,7 @@ Usage:
 Outputs a short summary of how many articles had impacts detected by
 summary-only vs full-page extraction.
 """
+
 import argparse
 import sys
 from pathlib import Path
@@ -26,6 +27,7 @@ from app.settings import settings
 def extract_paragraphs_from_html(html: str) -> str:
     try:
         from bs4 import BeautifulSoup
+
         soup = BeautifulSoup(html, "html.parser")
         paras = [p.get_text(separator=" ", strip=True) for p in soup.find_all("p")]
         cleaned = [re.sub(r"\s+", " ", p).strip() for p in paras if p and p.strip()]
@@ -60,7 +62,12 @@ def any_impacts(out: dict) -> int:
 def main(limit: int = 50):
     session = SessionLocal()
     try:
-        q = session.query(Article).filter(Article.url != None).order_by(Article.published_at.desc()).limit(limit)
+        q = (
+            session.query(Article)
+            .filter(Article.url != None)
+            .order_by(Article.published_at.desc())
+            .limit(limit)
+        )
         arts = q.all()
         if not arts:
             print("No articles found")
@@ -98,7 +105,15 @@ def main(limit: int = 50):
             if s_hits and full_hits:
                 stats["both"] += 1
             if (not s_hits) and full_hits:
-                improved_examples.append({"id": a.id, "title": a.title, "url": a.url, "summary_out": out_summary, "full_out": out_full})
+                improved_examples.append(
+                    {
+                        "id": a.id,
+                        "title": a.title,
+                        "url": a.url,
+                        "summary_out": out_summary,
+                        "full_out": out_full,
+                    }
+                )
 
         # report
         print("\n=== Summary ===")

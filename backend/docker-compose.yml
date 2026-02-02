@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: viet_disaster_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_password_dev
+      POSTGRES_DB: viet_disaster_watch
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - viet_disaster_network
+
+  # Optional: Redis service for caching
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: viet_disaster_redis
+  #   ports:
+  #     - "6379:6379"
+  #   volumes:
+  #     - redis_data:/data
+  #   networks:
+  #     - viet_disaster_network
+
+volumes:
+  postgres_data:
+  # redis_data:
+
+networks:
+  viet_disaster_network:
+    driver: bridge

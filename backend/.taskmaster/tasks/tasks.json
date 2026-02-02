@@ -1,0 +1,153 @@
+{
+  "refactor": {
+    "tasks": [
+      {
+        "id": "1",
+        "title": "Tái cấu trúc thư mục dự án (Phase 1)",
+        "description": "Tổ chức lại cấu trúc thư mục theo kiến trúc phân tầng (Clean Architecture) để tách biệt các concerns.",
+        "details": "1. Tạo cấu trúc thư mục mới: app/api/v1, app/core, app/models, app/schemas, app/repositories, app/services, app/utils, app/middleware, app/tasks.\n2. Di chuyển `config.py` vào `app/core/`.\n3. Tạo file `app/main.py` tối giản làm entry point.\n4. Cập nhật tất cả các imports để phản ánh cấu trúc mới.\n5. Đảm bảo không có circular imports bằng cách sử dụng `TYPE_CHECKING`.\n6. Sử dụng `uv` để quản lý dependencies nếu cần thiết.",
+        "testStrategy": "Chạy thử ứng dụng bằng `uvicorn app.main:app --reload` để đảm bảo server khởi động thành công và không có lỗi import.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-02-02T08:16:13.353Z"
+      },
+      {
+        "id": "2",
+        "title": "Cấu hình Async Database Layer (Phase 2)",
+        "description": "Chuyển đổi layer database từ synchronous sang asynchronous sử dụng SQLAlchemy và asyncpg.",
+        "details": "1. Cài đặt driver `asyncpg`: `uv add asyncpg`.\n2. Cập nhật `app/core/database.py`:\n   - Thay thế `create_engine` bằng `create_async_engine`.\n   - Sử dụng `AsyncSession` và `async_sessionmaker`.\n   - Cấu hình connection pool (pool_size=20, max_overflow=40, pool_pre_ping=True).\n3. Tạo dependency `get_db` trả về `AsyncSession` generator.",
+        "testStrategy": "Viết script nhỏ trong `scripts/test_db.py` để kết nối thử đến database và thực hiện một truy vấn đơn giản (ví dụ `SELECT 1`) sử dụng async engine.",
+        "priority": "high",
+        "dependencies": [
+          "1"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-02-02T08:51:13.351Z"
+      },
+      {
+        "id": "3",
+        "title": "Refactor Models và Thiết lập Alembic Async (Phase 8)",
+        "description": "Tổ chức lại các models và thiết lập Alembic để hỗ trợ migrations bất đồng bộ.",
+        "details": "1. Tạo `app/models/base.py` chứa class `Base` kế thừa từ `DeclarativeBase`.\n2. Tách file `models.py` cũ thành các file riêng biệt: `app/models/article.py`, `app/models/event.py`, `app/models/user.py`.\n3. Khởi tạo lại Alembic hoặc cập nhật `alembic.ini` và `env.py` để hỗ trợ `asyncio` (sử dụng `run_migrations_online` với `connectable` là async engine).\n4. Tạo migration revision đầu tiên: `alembic revision --autogenerate -m 'Initial async structure'`.\n5. Apply migration.",
+        "testStrategy": "Chạy lệnh alembic upgrade head và kiểm tra schema trong database PostgreSQL để đảm bảo các bảng được tạo đúng.",
+        "priority": "high",
+        "dependencies": [
+          "2"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-02-02T08:59:24.513Z"
+      },
+      {
+        "id": "4",
+        "title": "Triển khai Repository Pattern (Phase 3)",
+        "description": "Xây dựng lớp Repository để trừu tượng hóa các thao tác truy cập dữ liệu.",
+        "details": "1. Tạo `app/repositories/base.py` chứa class `BaseRepository[ModelType, CreateSchemaType, UpdateSchemaType]` với các method generic async: `get`, `get_multi`, `create`, `update`, `delete`.\n2. Implement `ArticleRepository` trong `app/repositories/article_repository.py`.\n3. Implement `EventRepository` trong `app/repositories/event_repository.py`.\n4. Implement `UserRepository` trong `app/repositories/user_repository.py`.\n5. Đảm bảo tất cả các method đều sử dụng `AsyncSession`.",
+        "testStrategy": "Viết unit tests sử dụng pytest-asyncio để kiểm tra các phương thức CRUD của Repository với database test hoặc mock session.",
+        "priority": "high",
+        "dependencies": [
+          "3"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-02-02T09:02:12.219Z"
+      },
+      {
+        "id": "5",
+        "title": "Triển khai Service Layer (Phase 4)",
+        "description": "Xây dựng lớp Service để chứa business logic, tách biệt khỏi API routes.",
+        "details": "1. Tạo `app/services/article_service.py` để xử lý logic bài viết (inject ArticleRepository).\n2. Tạo `app/services/event_service.py` cho logic sự kiện.\n3. Tạo `app/services/auth_service.py` cho logic xác thực.\n4. Tạo `app/services/crawler_service.py` cho logic thu thập dữ liệu.\n5. Chuyển toàn bộ logic xử lý dữ liệu từ `api.py` cũ sang các services tương ứng.",
+        "testStrategy": "Unit test các services bằng cách mock các repositories trả về dữ liệu giả lập, đảm bảo logic nghiệp vụ hoạt động đúng.",
+        "priority": "high",
+        "dependencies": [
+          "4"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-02-02T09:05:25.675Z"
+      },
+      {
+        "id": "6",
+        "title": "Tách và tổ chức lại API Routers (Phase 7)",
+        "description": "Chia nhỏ file api.py khổng lồ thành các router nhỏ gọn, sử dụng Service Layer.",
+        "details": "1. Tạo `app/api/v1/articles.py`, `events.py`, `auth.py`, `stats.py`, `admin.py`.\n2. Sử dụng `APIRouter` cho từng module.\n3. Inject Services vào các endpoint thay vì gọi trực tiếp DB.\n4. Định nghĩa response models sử dụng Pydantic schemas từ `app/schemas/`.\n5. Đăng ký các routers này vào `app/main.py`.\n6. Xóa file `api.py` cũ.",
+        "testStrategy": "Sử dụng `TestClient` của FastAPI để test các endpoints (integration tests), đảm bảo response trả về đúng format và status code.",
+        "priority": "medium",
+        "dependencies": [
+          "5"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-02-02T09:15:56.813Z"
+      },
+      {
+        "id": "7",
+        "title": "Xây dựng cơ chế Error Handling tập trung (Phase 5)",
+        "description": "Tạo các custom exceptions và global handler để chuẩn hóa phản hồi lỗi.",
+        "details": "1. Tạo `app/core/exceptions.py` với các class: `NotFoundError`, `ValidationError`, `AuthenticationError`, `AuthorizationError`.\n2. Tạo file `app/middleware/error_handler.py`.\n3. Đăng ký `exception_handler` trong `app/main.py` để bắt các custom exceptions và trả về JSON response có cấu trúc (message, code, details).\n4. Thay thế các `HTTPException` hard-coded trong code bằng custom exceptions.",
+        "testStrategy": "Gửi các request không hợp lệ (ví dụ: ID không tồn tại) và kiểm tra response body có đúng format JSON error đã định nghĩa hay không.",
+        "priority": "medium",
+        "dependencies": [
+          "6"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-02-02T09:18:38.929Z"
+      },
+      {
+        "id": "8",
+        "title": "Thiết lập Structured Logging (Phase 6)",
+        "description": "Cấu hình logging định dạng JSON và middleware theo dõi request.",
+        "details": "1. Tạo `app/utils/logging.py` để cấu hình logger xuất ra định dạng JSON.\n2. Tạo middleware `app/middleware/logging.py` để gán Request ID cho mỗi request và log thông tin request/response time.\n3. Thêm logging vào các điểm quan trọng trong Service layer và Exception handlers.\n4. Cấu hình log rotation.",
+        "testStrategy": "Quan sát console hoặc file log khi thực hiện request, đảm bảo log xuất hiện dưới dạng JSON và có chứa field `request_id`.",
+        "priority": "medium",
+        "dependencies": [
+          "1"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-02-02T09:20:01.100Z"
+      },
+      {
+        "id": "9",
+        "title": "Thiết lập Code Quality Tools (Phase 9)",
+        "description": "Cài đặt và cấu hình các công cụ linting và formatting để đảm bảo chất lượng code.",
+        "details": "1. Tạo file cấu hình `.pre-commit-config.yaml`.\n2. Cấu hình `black` (formatter), `isort` (import sorter), `flake8` (linter), và `mypy` (type checker) trong `pyproject.toml` hoặc các file config riêng.\n3. Chạy `pre-commit run --all-files` để format và fix lỗi toàn bộ codebase.\n4. Sửa các lỗi type hints còn thiếu.",
+        "testStrategy": "Chạy lệnh pre-commit và đảm bảo tất cả các hook đều 'Passed'.",
+        "priority": "low",
+        "dependencies": [
+          "1"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-02-02T09:23:13.697Z"
+      },
+      {
+        "id": "10",
+        "title": "Bổ sung Documentation (Phase 10)",
+        "description": "Cập nhật docstrings và tài liệu API để hỗ trợ development.",
+        "details": "1. Thêm Google-style docstrings cho tất cả các functions trong services và repositories.\n2. Bổ sung `summary`, `description`, và `response_description` cho các FastAPI path operations.\n3. Tạo file `README.md` trong các thư mục con quan trọng (nếu cần) giải thích trách nhiệm của module.\n4. Kiểm tra giao diện Swagger UI (/docs) xem đã hiển thị đầy đủ thông tin chưa.",
+        "testStrategy": "Review code để đảm bảo docstrings đầy đủ. Truy cập /docs và /redoc để kiểm tra tính hiển thị của API documentation.",
+        "priority": "low",
+        "dependencies": [
+          "6"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-02-02T09:53:18.241Z"
+      }
+    ],
+    "metadata": {
+      "version": "1.0.0",
+      "lastModified": "2026-02-02T09:53:18.242Z",
+      "taskCount": 10,
+      "completedCount": 10,
+      "tags": [
+        "refactor"
+      ]
+    }
+  }
+}

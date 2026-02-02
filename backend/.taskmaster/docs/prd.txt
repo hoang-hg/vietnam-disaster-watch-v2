@@ -1,0 +1,447 @@
+<context>
+# Overview  
+Refactor backend của Vietnam Disaster Watch để tuân thủ best practices của FastAPI, SQLAlchemy, và Python development. Dự án hiện tại có cấu trúc phẳng, sử dụng sync database, thiếu separation of concerns, và nhiều vấn đề về code organization. Mục tiêu là tạo ra một codebase clean, maintainable, scalable với architecture rõ ràng.
+
+# Core Features  
+## Phase 1: Cấu trúc thư mục và Architecture
+- Tổ chức lại cấu trúc thư mục theo FastAPI best practices
+- Tách code thành các layers: api, core, models, schemas, repositories, services, utils, middleware, tasks
+- Đảm bảo không có circular imports
+- Migration code từ cấu trúc cũ sang cấu trúc mới
+
+## Phase 2: Database Layer - Async SQLAlchemy
+- Chuyển từ sync SQLAlchemy sang async SQLAlchemy
+- Cài đặt asyncpg cho PostgreSQL async driver
+- Cập nhật database.py để sử dụng async engine
+- Chuyển đổi tất cả database queries sang async
+- Test async database operations
+
+## Phase 3: Repository Pattern
+- Tạo BaseRepository với các CRUD operations cơ bản
+- Tạo ArticleRepository, EventRepository, UserRepository với các methods cụ thể
+- Tách biệt data access logic khỏi business logic
+- Dễ dàng test và mock repositories
+
+## Phase 4: Service Layer
+- Tạo Service Layer cho Business Logic
+- Tạo ArticleService, EventService, CrawlerService, AuthService, NotificationService
+- Tách biệt business logic khỏi routing logic
+- Tái sử dụng logic giữa các endpoints
+
+## Phase 5: Error Handling
+- Tạo custom exceptions (NotFoundError, ValidationError, AuthenticationError, AuthorizationError)
+- Tạo exception handlers
+- Đăng ký exception handlers trong main.py
+- Thêm structured error responses
+
+## Phase 6: Logging
+- Setup structured logging với JSON format
+- Tạo request ID middleware
+- Thêm logging vào các critical paths
+- Setup log rotation
+
+## Phase 7: API Routers Organization
+- Tách api.py lớn thành các routers nhỏ (articles.py, events.py, stats.py, admin.py)
+- Cập nhật main.py để include các routers mới
+- Xóa api.py cũ sau khi migration xong
+
+## Phase 8: Database Models và Migrations
+- Tổ chức lại models vào app/models/ (article.py, event.py, user.py, etc.)
+- Tạo base model trong app/models/base.py
+- Sử dụng Alembic để generate migration files
+- Quản lý database schema changes thông qua migrations
+- Đảm bảo migrations tương thích với async SQLAlchemy
+
+## Phase 9: Code Quality
+- Setup pre-commit hooks với black, isort, mypy, flake8
+- Format toàn bộ codebase
+- Fix type hints issues
+- Fix linting issues
+
+## Phase 10: Documentation
+- Thêm docstrings cho tất cả modules, classes, và functions
+- Tạo API documentation với Sphinx hoặc MkDocs
+- Thêm README cho từng module
+
+## Package Management
+- Sử dụng `uv` thay vì `pip` để quản lý dependencies
+- Giữ `requirements.txt` như bình thường để compatibility
+- Sử dụng `uv` command line để add packages: `uv add <package-name>`
+- Ví dụ: `uv add asyncpg`, `uv add passlib[bcrypt]==1.7.4`
+
+# User Experience  
+Đây là refactoring project nên không có user-facing changes. Tuy nhiên, developers sẽ có trải nghiệm tốt hơn với:
+- Code dễ đọc và maintain hơn
+- Architecture rõ ràng, dễ navigate
+- Dễ dàng test và debug
+- Type hints đầy đủ giúp IDE support tốt hơn
+- Package management với `uv` nhanh và hiệu quả hơn
+</context>
+<PRD>
+# Technical Architecture  
+
+## Current Architecture Issues
+1. **Cấu trúc phẳng**: Tất cả code trong một thư mục `app/`
+2. **Sync database**: Sử dụng sync SQLAlchemy thay vì async
+3. **Thiếu separation of concerns**: Business logic trộn lẫn với routing logic
+4. **File quá lớn**: `api.py` có hơn 1900 dòng code
+5. **Thiếu dependency injection**: Import trực tiếp dependencies
+6. **Error handling không nhất quán**: Exception handling rải rác
+7. **Logging không structured**: Logging đơn giản, không có format chuẩn
+8. **Thiếu type hints**: Nhiều function thiếu type hints
+
+## Target Architecture
+
+### Directory Structure
+```
+backend/
+├── app/
+│   ├── __init__.py
+│   ├── main.py                    # Application entry point (minimal)
+│   ├── config.py                  # Settings và configuration
+│   ├── dependencies.py            # Shared dependencies
+│   │
+│   ├── api/                       # API routers
+│   │   ├── __init__.py
+│   │   ├── v1/                    # API version 1
+│   │   │   ├── __init__.py
+│   │   │   ├── articles.py
+│   │   │   ├── events.py
+│   │   │   ├── stats.py
+│   │   │   ├── admin.py
+│   │   │   └── auth.py
+│   │   └── deps.py                # API-specific dependencies
+│   │
+│   ├── core/                      # Core functionality
+│   │   ├── __init__.py
+│   │   ├── database.py            # Async database setup
+│   │   ├── security.py            # Security utilities
+│   │   ├── config.py              # Configuration management
+│   │   └── exceptions.py          # Custom exceptions
+│   │
+│   ├── models/                    # Database models
+│   │   ├── __init__.py
+│   │   ├── base.py                # Base model
+│   │   ├── article.py
+│   │   ├── event.py
+│   │   ├── user.py
+│   │   └── ...
+│   │
+│   ├── schemas/                   # Pydantic schemas
+│   │   ├── __init__.py
+│   │   ├── article.py
+│   │   ├── event.py
+│   │   ├── user.py
+│   │   ├── common.py              # Shared schemas
+│   │   ├── request/               # Request schemas
+│   │   └── response/              # Response schemas
+│   │
+│   ├── repositories/              # Data access layer
+│   │   ├── __init__.py
+│   │   ├── base.py                # Base repository
+│   │   ├── article_repository.py
+│   │   ├── event_repository.py
+│   │   └── user_repository.py
+│   │
+│   ├── services/                  # Business logic layer
+│   │   ├── __init__.py
+│   │   ├── article_service.py
+│   │   ├── event_service.py
+│   │   ├── crawler_service.py
+│   │   ├── auth_service.py
+│   │   └── notification_service.py
+│   │
+│   ├── utils/                     # Utility functions
+│   │   ├── __init__.py
+│   │   ├── nlp.py
+│   │   ├── dedup.py
+│   │   ├── logging.py             # Logging utilities
+│   │   └── cache.py
+│   │
+│   ├── middleware/                # Custom middleware
+│   │   ├── __init__.py
+│   │   ├── logging.py
+│   │   ├── error_handler.py
+│   │   └── security.py
+│   │
+│   └── tasks/                     # Background tasks
+│       ├── __init__.py
+│       ├── crawler.py
+│       └── scheduler.py
+│
+├── alembic/                       # Database migrations
+├── tests/                         # Test files
+│   ├── unit/
+│   ├── integration/
+│   └── fixtures/
+├── scripts/                       # Utility scripts
+└── requirements.txt
+```
+
+### Database Layer (Async)
+- Sử dụng SQLAlchemy async với asyncpg driver
+- AsyncSession và async_sessionmaker
+- Connection pooling với pool_size=20, max_overflow=40
+- pool_pre_ping=True để check connection liveness
+
+### Repository Pattern
+- BaseRepository với Generic type support
+- CRUD operations: get_by_id, get_all, create, update, delete
+- Specific repositories: ArticleRepository, EventRepository, UserRepository
+- Tách biệt data access logic
+
+### Service Layer
+- Business logic layer
+- Services: ArticleService, EventService, CrawlerService, AuthService, NotificationService
+- Dependency injection với repositories
+
+### Error Handling
+- Custom exceptions: BaseAppException, NotFoundError, ValidationError, AuthenticationError, AuthorizationError
+- Exception handlers với structured responses
+- Global exception handler registration
+
+### Logging
+- Structured logging với JSON format
+- Request ID middleware
+- Log rotation setup
+
+# Development Roadmap  
+
+## Phase 1: Cấu trúc thư mục và Architecture (Priority: High)
+**Foundation phase - Must be done first**
+- Tạo cấu trúc thư mục mới
+- Di chuyển code vào các thư mục tương ứng
+- Cập nhật imports trong tất cả files
+- Đảm bảo không có circular imports
+- Test để đảm bảo application vẫn chạy được
+
+## Phase 2: Database Layer - Async SQLAlchemy (Priority: High)
+**Critical - Required for performance**
+- Cài đặt `asyncpg` cho PostgreSQL async driver
+- Cập nhật `database.py` để sử dụng async engine
+- Chuyển đổi tất cả database queries sang async
+- Cập nhật repositories để sử dụng async sessions
+- Cập nhật services để sử dụng async repositories
+- Test async database operations
+
+## Phase 3: Repository Pattern (Priority: High)
+**Critical - Required for maintainability**
+- Tạo BaseRepository với các CRUD operations cơ bản
+- Tạo ArticleRepository với các methods cụ thể
+- Tạo EventRepository với các methods cụ thể
+- Tạo UserRepository với các methods cụ thể
+- Tạo các repositories khác nếu cần
+- Cập nhật code để sử dụng repositories thay vì direct queries
+
+## Phase 4: Service Layer (Priority: High)
+**Critical - Required for separation of concerns**
+- Tạo ArticleService
+- Tạo EventService
+- Tạo CrawlerService
+- Tạo AuthService
+- Tạo NotificationService
+- Cập nhật routers để sử dụng services
+
+## Phase 5: Error Handling (Priority: Medium)
+**Important - Improves user experience**
+- Tạo custom exceptions
+- Tạo exception handlers
+- Đăng ký exception handlers trong main.py
+- Cập nhật code để sử dụng custom exceptions
+- Thêm structured error responses
+
+## Phase 6: Logging (Priority: Medium)
+**Nice to have - Improves debugging**
+- Setup structured logging với JSON format
+- Tạo request ID middleware
+- Thêm logging vào các critical paths
+- Setup log rotation
+- Thêm logging cho database queries (nếu cần)
+
+## Phase 7: API Routers Organization (Priority: Medium)
+**Important - Improves code organization**
+- Tách articles endpoints vào articles.py
+- Tách events endpoints vào events.py
+- Tách stats endpoints vào stats.py
+- Tách admin endpoints vào admin.py
+- Cập nhật main.py để include các routers mới
+- Xóa api.py cũ sau khi migration xong
+
+## Phase 8: Database Models và Migrations (Priority: High)
+**Critical - Required for database schema management**
+- Tổ chức lại models vào app/models/ (article.py, event.py, user.py, etc.)
+- Tạo base model trong app/models/base.py với DeclarativeBase
+- Di chuyển models từ models.py cũ sang các file mới
+- Cập nhật imports trong toàn bộ codebase
+- Sử dụng Alembic để generate migration files: `alembic revision --autogenerate -m "description"`
+- Quản lý database schema changes thông qua migrations
+- Đảm bảo migrations tương thích với async SQLAlchemy
+- Test migrations trên development database
+
+## Phase 9: Code Quality (Priority: Low)
+**Nice to have - Improves maintainability**
+- Setup pre-commit hooks
+- Configure black, isort, mypy, flake8
+- Format toàn bộ codebase
+- Fix type hints issues
+- Fix linting issues
+
+## Phase 10: Documentation (Priority: Low)
+**Nice to have - Improves developer experience**
+- Thêm docstrings cho tất cả modules
+- Thêm docstrings cho tất cả classes
+- Thêm docstrings cho tất cả functions
+- Tạo API documentation với Sphinx hoặc MkDocs
+- Thêm README cho từng module
+
+# Logical Dependency Chain
+
+## Foundation Layer (Must be done first)
+1. **Phase 1: Cấu trúc thư mục** - Foundation cho tất cả các phases sau
+   - Tạo cấu trúc thư mục mới
+   - Di chuyển code cơ bản
+   - Fix imports
+
+## Core Infrastructure Layer (Critical dependencies)
+2. **Phase 2: Database Layer - Async** - Required before repositories
+   - Phải hoàn thành trước Phase 3
+   - Foundation cho async operations
+
+3. **Phase 3: Repository Pattern** - Required before services
+   - Phụ thuộc vào Phase 2 (async database)
+   - Foundation cho data access layer
+
+4. **Phase 4: Service Layer** - Required before API routers refactor
+   - Phụ thuộc vào Phase 3 (repositories)
+   - Foundation cho business logic
+
+## Enhancement Layer (Can be done in parallel after foundation)
+5. **Phase 5: Error Handling** - Can be done independently
+   - Có thể làm song song với Phase 6, 7
+   - Không phụ thuộc vào các phases khác
+
+6. **Phase 7: API Routers Organization** - Should be done after services
+   - Phụ thuộc vào Phase 4 (services)
+   - Có thể làm song song với Phase 5, 6
+
+7. **Phase 6: Logging** - Can be done independently
+   - Có thể làm song song với Phase 5, 7
+   - Không phụ thuộc vào các phases khác
+
+## Database Schema Layer (Should be done early)
+8. **Phase 8: Database Models và Migrations** - Should be done after Phase 2
+   - Phụ thuộc vào Phase 2 (async database setup)
+   - Nên làm sau Phase 1 để có cấu trúc thư mục rõ ràng
+   - Foundation cho database schema management
+
+## Quality & Polish Layer (Can be done anytime)
+9. **Phase 9: Code Quality** - Can be done anytime
+   - Có thể làm song song với Phase 10
+   - Không phụ thuộc vào các phases khác
+
+10. **Phase 10: Documentation** - Can be done anytime
+    - Có thể làm song song với Phase 9
+    - Không phụ thuộc vào các phases khác
+
+## Recommended Execution Order
+1. Phase 1 (Foundation)
+2. Phase 2 (Async Database)
+3. Phase 8 (Database Models và Migrations) - Nên làm sớm để có schema rõ ràng
+4. Phase 3 (Repositories)
+5. Phase 4 (Services)
+6. Phase 5 + Phase 7 (Error Handling + API Routers) - Can be parallel
+7. Phase 6 (Logging)
+8. Phase 9 + Phase 10 (Code Quality + Documentation) - Can be parallel
+
+# Risks and Mitigations  
+
+## Technical Challenges
+
+### Risk 1: Breaking Changes During Migration
+**Mitigation**: 
+- Refactor từng phase một
+- Test kỹ sau mỗi phase
+- Giữ backward compatibility với API endpoints
+- Có backup code (backend-backup) để reference
+
+### Risk 2: Circular Imports
+**Mitigation**:
+- Cẩn thận khi tổ chức imports
+- Sử dụng TYPE_CHECKING cho type hints
+- Test imports sau mỗi thay đổi
+
+### Risk 3: Async Migration Complexity
+**Mitigation**:
+- Migrate từng module một
+- Test async operations kỹ
+- Có fallback plan nếu cần
+
+### Risk 4: Performance Regression
+**Mitigation**:
+- Benchmark trước và sau refactor
+- Monitor database connection pooling
+- Test với load testing
+
+## Resource Constraints
+
+### Risk 5: Time Constraints
+**Mitigation**:
+- Ưu tiên các phases High priority trước
+- Có thể skip các phases Low priority nếu cần
+- Incremental refactoring
+
+### Risk 6: Knowledge Gaps
+**Mitigation**:
+- Reference code gốc trong backend-backup
+- Sử dụng best practices từ FastAPI và SQLAlchemy docs
+- Test thoroughly
+
+## MVP Considerations
+
+### Minimum Viable Refactor
+- Phase 1: Cấu trúc thư mục (Foundation)
+- Phase 2: Async Database (Performance)
+- Phase 8: Database Models và Migrations (Schema management)
+- Phase 3: Repository Pattern (Maintainability)
+- Phase 4: Service Layer (Separation of concerns)
+
+Các phases khác có thể làm sau nếu cần.
+
+# Appendix  
+
+## Current Code Structure Reference
+- Backup code available in `backend-backup/` directory
+- Reference original code when needed during refactoring
+
+## Technical Specifications
+- FastAPI 0.115.0
+- SQLAlchemy 2.0.34
+- Python 3.11
+- PostgreSQL với asyncpg driver
+- Pydantic 2.9.2
+- Alembic 1.13.1 (Database migrations)
+- passlib[bcrypt]==1.7.4 (Password hashing)
+- Package management: `uv` (giữ requirements.txt cho compatibility)
+
+## Best Practices References
+- [FastAPI Best Practices](https://fastapi.tiangolo.com/tutorial/bigger-applications/)
+- [SQLAlchemy Async Documentation](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html)
+- [Python Type Hints](https://docs.python.org/3/library/typing.html)
+- [Pydantic Best Practices](https://docs.pydantic.dev/latest/concepts/models/)
+
+## Package Management Strategy
+- Sử dụng `uv` để quản lý dependencies: `uv add <package-name>`
+- Giữ `requirements.txt` để đảm bảo compatibility với các tools khác
+- Khi cần thêm package mới: `uv add <package-name>` sẽ tự động cập nhật requirements.txt
+- Ví dụ: `uv add asyncpg`, `uv add "passlib[bcrypt]==1.7.4"`
+- Để install từ requirements.txt: `uv pip install -r requirements.txt` hoặc `uv sync`
+
+## Migration Strategy
+1. Refactor từng phần một
+2. Đảm bảo code vẫn chạy được sau mỗi phase
+3. Test kỹ sau mỗi phase để đảm bảo không có regression
+4. Đảm bảo API endpoints vẫn hoạt động trong quá trình refactor
+5. Sử dụng Alembic migrations để quản lý database schema changes
+6. Cập nhật documentation khi refactor
+7. Review code kỹ trước khi merge
+</PRD>

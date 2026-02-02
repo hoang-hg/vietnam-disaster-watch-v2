@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+
 def classify_sources():
     json_path = Path("sources.json")
     if not json_path.exists():
@@ -12,13 +13,17 @@ def classify_sources():
 
     # 1. List of strictly UNTRUSTED (Aggregators/Commercial/High-noise)
     untrusted_domains = [
-        "baomoi.com", "24h.com.vn", "soha.vn", "vietbao.vn", 
-        "nguoiduatin.vn", "doisongphapluat.com.vn", "tinmoi.vn",
-        "kenh14.vn", "zingnews.vn"
+        "baomoi.com",
+        "24h.com.vn",
+        "soha.vn",
+        "vietbao.vn",
+        "nguoiduatin.vn",
+        "doisongphapluat.com.vn",
+        "tinmoi.vn",
+        "kenh14.vn",
+        "zingnews.vn",
     ]
-    untrusted_keywords = [
-        "tổng hợp", "giải trí", "tin mới", "người đưa tin"
-    ]
+    untrusted_keywords = ["tổng hợp", "giải trí", "tin mới", "người đưa tin"]
 
     count_true = 0
     count_false = 0
@@ -46,6 +51,7 @@ def classify_sources():
         json.dump(data, f, ensure_ascii=False, indent=2)
 
     print(f"Update complete: {count_true} Trusted sources, {count_false} Untrusted sources.")
+
 
 if __name__ == "__main__":
     classify_sources()

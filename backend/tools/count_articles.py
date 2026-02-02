@@ -3,6 +3,7 @@ import os
 from sqlalchemy import create_engine, text
 from app.database import SessionLocal
 
+
 def count_articles():
     db = SessionLocal()
     try:
@@ -13,6 +14,7 @@ def count_articles():
         print(f"Error: {e}")
     finally:
         db.close()
+
 
 if __name__ == "__main__":
     sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

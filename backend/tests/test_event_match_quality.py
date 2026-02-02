@@ -1,22 +1,21 @@
-
 import unittest
 from unittest.mock import MagicMock
 import sys
 import re
 
 # Mock dependencies before importing app modules
-sys.modules['app.cache'] = MagicMock()
-sys.modules['app.broadcast'] = MagicMock()
-sys.modules['app.ws'] = MagicMock()
-sys.modules['app.notifications'] = MagicMock()
+sys.modules["app.cache"] = MagicMock()
+sys.modules["app.broadcast"] = MagicMock()
+sys.modules["app.ws"] = MagicMock()
+sys.modules["app.notifications"] = MagicMock()
 
 # Now import the logic
 from app.event_matcher import _get_tokens, _calculate_similarity, _find_best_match
-# We don't import models inside test methods usually, need to mock the db session objects 
+# We don't import models inside test methods usually, need to mock the db session objects
 # if we were testing _find_best_match comprehensively, but here we focus on similarity math.
 
+
 class TestEventMatchingQuality(unittest.TestCase):
-    
     def calculate_score(self, title1, title2):
         tok1 = _get_tokens(title1)
         tok2 = _get_tokens(title2)
@@ -61,5 +60,6 @@ class TestEventMatchingQuality(unittest.TestCase):
         # All these should be stopwords now
         self.assertEqual(len(u), 0, f"Stopwords leaked: {u}")
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     unittest.main()

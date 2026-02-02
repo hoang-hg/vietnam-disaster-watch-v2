@@ -1,4 +1,3 @@
-
 import re
 
 with open("d:/viet-disaster-watch/backend/app/nlp.py", "r", encoding="utf-8") as f:
@@ -7,7 +6,7 @@ with open("d:/viet-disaster-watch/backend/app/nlp.py", "r", encoding="utf-8") as
 found_line = -1
 for i, line in enumerate(content):
     if "PROVINCES =" in line:
-        print(f"Found on line {i+1}: {line.strip()}")
+        print(f"Found on line {i + 1}: {line.strip()}")
         found_line = i
         break
 

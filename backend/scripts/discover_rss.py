@@ -4,6 +4,7 @@ Updates primary_rss in place when a likely feed is found (backup saved).
 
 Usage: python backend/scripts/discover_rss.py
 """
+
 from __future__ import annotations
 import json
 import sys
@@ -55,6 +56,7 @@ def try_fetch(url: str) -> tuple[bool, str]:
         else:
             # fallback to urllib
             from urllib.request import Request, urlopen
+
             req = Request(url, headers=HEADERS)
             with urlopen(req, timeout=TIMEOUT) as resp:
                 data = resp.read()
@@ -99,11 +101,17 @@ def discover_for_domain(domain: str) -> str | None:
         low = resp.lower()
         # look for <link rel="alternate" type="application/rss+xml" href="...">
         import re
-        m = re.search(r'<link[^>]+type=["\']application/(rss\+xml|atom\+xml)["\'][^>]*href=["\']([^"\']+)["\']', resp, flags=re.I)
+
+        m = re.search(
+            r'<link[^>]+type=["\']application/(rss\+xml|atom\+xml)["\'][^>]*href=["\']([^"\']+)["\']',
+            resp,
+            flags=re.I,
+        )
         if m:
             href = m.group(2)
             # make absolute if needed
             from urllib.parse import urljoin
+
             feedurl = urljoin(url, href)
             ok2, resp2 = try_fetch(feedurl)
             if ok2 and looks_like_feed(resp2):

@@ -1,10 +1,9 @@
-
 import sys
 import os
 import re
 
 # Add parent directory to path to import app modules
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from app import nlp
 
